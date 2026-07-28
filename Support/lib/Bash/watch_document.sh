@@ -1,5 +1,24 @@
 # -- Functions -----------------------------------------------------------------
 
+# Show an alert box using the dialog tool the application provides, and echo the
+# index of the button that was clicked - 0 for the first one. CocoaDialog, which
+# this used to call, no longer ships with TextMate.
+latex_watch_alert () {
+    local style="$1" title="$2" body="$3"
+    shift 3
+
+    local args=(--alertStyle "$style" --title "$title" --body "$body")
+    local index=1
+    local button
+    for button in "$@"; do
+    	args+=(--button$index "$button")
+    	index=$((index + 1))
+    done
+
+    "$DIALOG" alert "${args[@]}" |
+        /usr/bin/plutil -extract buttonClicked raw -o - -
+}
+
 latex_watch () {
     watch_script="$TM_BUNDLE_SUPPORT"/bin/latex_watch.pl
 
@@ -13,12 +32,12 @@ latex_watch () {
     if [ -f "$pid_file" ]; then
     	if [ 2 -eq $(/bin/ps -p $(cat "$pid_file") | /usr/bin/wc -l) ]
     	then
-    		ok=$(CocoaDialog ok-msgbox \
-    			--title "LaTeX Watch: File already watched" \
-    			--text "Stop watching?" \
-    			--informative-text "The file '$file' is already being watched. \
-Shall I stop watching it?")
-    		if [ "$ok" -eq 1 ]; then
+    		clicked=$(latex_watch_alert warning \
+    			"LaTeX Watch: File already watched" \
+    			"The file '$file' is already being watched. \
+Shall I stop watching it?" \
+    			"Stop Watching" "Keep Watching")
+    		if [ "$clicked" = 0 ]; then
     			kill -KILL $(cat "$pid_file")
     		fi
     		exit
@@ -27,12 +46,10 @@ Shall I stop watching it?")
 
     # Make sure we can find the watch script...
     if [ \! -f "$watch_script" ]; then
-    	CocoaDialog msgbox \
-    		--button1 Cancel \
-    		--title "LaTeX Watch error" \
-    		--text "Could not find script" \
-    		--informative-text "The file '$watch_script' could not be found. \
-Make sure you have installed it in the right place."
+    	latex_watch_alert critical \
+    		"LaTeX Watch: Could not find script" \
+    		"The file '$watch_script' could not be found. \
+Make sure you have installed it in the right place." OK > /dev/null
     	exit 1
     fi
 
@@ -42,25 +59,21 @@ Make sure you have installed it in the right place."
     	perl="/usr/bin/perl"
     else
     	type perl || {
-    		CocoaDialog msgbox \
-    			--button1 Cancel \
-    			--title "LaTeX Watch error" \
-    			--text "Could not find Perl" \
-    			--informative-text "I could not locate the perl executable! \
-Make sure it's in your PATH ($PATH)."
+    		latex_watch_alert critical \
+    			"LaTeX Watch: Could not find Perl" \
+    			"I could not locate the perl executable! \
+Make sure it's in your PATH ($PATH)." OK > /dev/null
     		exit 1
     	}
     	perl=perl
     fi
 
-    # Spawn progress bar. Ironically it's quite a CPU hog, so give it a low
-    # scheduling priority.
-    nice -n 20 CocoaDialog progressbar --indeterminate --title 'LaTeX Watch' \
-        --text 'LaTeX Watch: Compiling document' </dev/console &>/dev/null &
-    progressbar_pid=$(jobs -p %%)
-    disown %%
+    # Say that we have started. This used to be an indeterminate progress bar
+    # that the watch script killed once the first compilation was done;
+    # $DIALOG has no such window, so it is a tooltip that goes away by itself.
+    "$DIALOG" tooltip --text 'LaTeX Watch: Compiling document' > /dev/null
 
-    watch_script_opts="--textmate-pid $PPID --progressbar-pid $progressbar_pid"
+    watch_script_opts="--textmate-pid $PPID"
     if [ -n "$TM_LATEX_WATCH_DEBUG" ]; then
         watch_script_opts="$watch_script_opts --debug"
     fi

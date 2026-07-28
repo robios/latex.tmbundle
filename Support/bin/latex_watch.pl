@@ -157,10 +157,6 @@ sub init_environment {
     $PATH .= ":$TM_SUPPORT_PATH/bin";
     $PATH .= ":$TM_BUNDLE_SUPPORT/bin";
 
-    # Location of CocoaDialog binary
-    init_CocoaDialog( "$TM_SUPPORT_PATH/bin/CocoaDialog.app"
-          . "/Contents/MacOS/CocoaDialog" );
-
 }
 
 sub parse_command_line_options {
@@ -765,21 +761,39 @@ sub debug_msg {
     print "Latex Watch INFO: @_\n" if $DEBUG;
 }
 
-my $CocoaDialog;
+# Put up an alert box, using the dialog tool the application provides.
+# $DIALOG is only set when we are run from TextMate, so outside it the caller's
+# console message is all the user gets.
+sub show_alert {
+    my ( $title, $body ) = @_;
+    return unless defined $DIALOG and length $DIALOG;
 
-sub init_CocoaDialog {
-    ($CocoaDialog) = @_;
+    # The tool writes the clicked button as a plist on stdout, and our stdout is
+    # the console log, so read the answer and throw it away.
+    if (
+        open(
+            my $rh, '-|', $DIALOG, "alert",
+            "--alertStyle" => "critical",
+            "--title"      => $title,
+            "--body"       => $body,
+            "--button1"    => "OK"
+        )
+      )
+    {
+        local $/;
+        <$rh>;
+        close($rh);
+    }
+    else {
+        print "LaTeX Watch: Failed to display alert box: $!\n";
+    }
 }
 
 # Display an error dialog and exit with exit-code 1
 sub fail {
     my ( $message, $explanation ) = @_;
-    system( $CocoaDialog, "msgbox",
-        "--button1"          => "Cancel",
-        "--title"            => "LaTeX Watch error",
-        "--text"             => "Error: $message",
-        "--informative-text" => "$explanation."
-    );
+    print "LaTeX Watch error: $message ($explanation)\n";
+    show_alert( "LaTeX Watch: $message", "$explanation." );
     exit(1);
 }
 
@@ -807,42 +821,6 @@ sub fail_unless_system {
         else {
             fail( "Command failed", "The command '@_' failed (error code $?)" );
         }
-    }
-}
-
-# Put up a dialog box, and return the result
-sub cocoa_dialog {
-    pipe( my $rh, my $wh );
-    if ( my $pid = fork() ) {
-
-        # Parent
-        local $/ = "\n";
-        my $button = <$rh>;
-        waitpid( $pid, 0 );
-        if ($?) {
-
-            # If we failed to show the dialog, there's not much sense
-            # in trying to put up another dialog to explain what happened!
-            # Print a message to the console.
-            print "LaTeX Watch: Failed to display dialog box ($?): @_\n";
-            debug_msg("Failed to display dialog box");
-        }
-        else {
-            debug_msg("cocoa_dialog: Button $button");
-            return $button;
-        }
-    }
-    else {
-        close(STDOUT);
-        open( STDOUT, ">&", $wh );    # Talk to the pipe!
-
-        # Enclose the exec command in a block, to avoid the warning about code
-        # following exec.
-        { exec( $CocoaDialog, @_ ) }
-
-        # If there's an error, just exit with a non-zero code.
-        debug_msg("Child process failed to offer to show log.");
-        POSIX::_exit(2);    # Use _exit so we don't trigger cleanup code.
     }
 }
 
