@@ -61,6 +61,16 @@ clean:
 	cd Tests/TeX && rm -vf *.acr *.alg *.bbl *.blg *.dvi *.fdb_latexmk *.fls \
 		*.glg *.gls *.ilg *.ind *.log *.ps *.pdf
 
+# ==============
+# = Binaries   =
+# ==============
+
+# check_open ships as a prebuilt universal binary; rebuild it from the vendored
+# source whenever the source changes or a new architecture is needed.
+$(BINARY_DIRECTORY)/check_open: Support/src/check_open.c
+	clang -arch arm64 -arch x86_64 -Wno-deprecated-declarations \
+		-framework Carbon -o $@ $<
+
 # ================
 # = Style Checks =
 # ================
