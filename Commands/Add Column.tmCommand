@@ -6,11 +6,8 @@
 	<string>nop</string>
 	<key>command</key>
 	<string>#!/usr/bin/env ruby
-require 'pp'
-require ENV["TM_SUPPORT_PATH"] + "/lib/escape.rb"
 data=STDIN.readlines
 l,c = ENV['TM_LINE_NUMBER'].to_i-ENV['TM_INPUT_START_LINE'].to_i, ENV['TM_LINE_INDEX'].to_i
-# pp [l,c]
 # TM_LINE_INDEX counts bytes, so the line must be cut by bytes
 col_no = data[l].byteslice(0, c).scan("&amp;").length
 if col_no == 0 then
