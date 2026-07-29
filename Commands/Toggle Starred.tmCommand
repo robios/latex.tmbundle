@@ -85,8 +85,9 @@ location.each do |row,col|
     before_lines = before.scan(/.*\n?/)
 	before_lines.pop
     line = before_lines.pop
-    before = before_lines.push(line[0..col-1]).join("")
-   after = line[col..-1] + after
+    # TM_LINE_INDEX counts bytes, so the caret line must be cut by bytes
+    before = before_lines.push(line.byteslice(0, col)).join("")
+   after = line.byteslice(col, line.bytesize) + after
   end
   print e_sn(before) + "\$0" + e_sn(after)
 end
