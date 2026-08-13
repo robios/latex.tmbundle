@@ -76,6 +76,14 @@ module LatexToHtml
   # anywhere on modern macOS, so it is the only placeholder case.
   UNRENDERABLE_IMAGE_EXTENSIONS = %w[.eps .ps].freeze
 
+  # Aliases seeded into the KaTeX macros map (§1.3) for commands the vendored
+  # KaTeX does not implement but can express through one it does. `\mbox` has
+  # no KaTeX implementation at all, so `$I\mbox{--}V$` would degrade to raw
+  # source in error color; expanded to `\text` it renders. The map is only an
+  # instruction to KaTeX — the math source itself is never rewritten — and a
+  # document's own `\newcommand` of the same name overrides the entry.
+  DEFAULT_MACROS = { '\mbox' => '\text' }.freeze
+
   # `\newcommand` bodies KaTeX cannot take: TeX primitives and conditionals.
   # Spelled out rather than matched by prefix so that legitimate math such as
   # `\iff` is not mistaken for a conditional.
@@ -137,7 +145,10 @@ module LatexToHtml
     def run
       lines = @src.split("\n", -1)
       body_start = harvest_preamble(lines)
-      emit_macros unless @macros.empty?
+      # The document's own definitions win over the seeded aliases. An empty
+      # buffer still produces an empty fragment, macros map included.
+      @macros = DEFAULT_MACROS.merge(@macros)
+      emit_macros unless @src.empty?
 
       index = body_start
       while index < lines.size

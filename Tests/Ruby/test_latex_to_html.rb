@@ -195,7 +195,7 @@ class LatexToHtmlTest < Minitest::Test
   def test_macros_with_nested_braces_are_harvested
     html = convert_body('$\\R$', "\\newcommand{\\R}{\\mathbb{R}}\n")
     assert_includes html, '<script type="application/json" id="tm-katex-macros">' \
-                          '{"\\\\R":"\\\\mathbb{R}"}</script>'
+                          '{"\\\\mbox":"\\\\text","\\\\R":"\\\\mathbb{R}"}</script>'
   end
 
   def test_macros_with_arguments_are_harvested
@@ -216,13 +216,13 @@ class LatexToHtmlTest < Minitest::Test
     refute_includes html, '</script>}'
     assert_empty diagnostics
     script = html[%r{<script[^>]*>(.*)</script>}, 1]
-    assert_equal({ '\\bad' => '\\text{</script>}' }, JSON.parse(script))
+    assert_equal({ '\\mbox' => '\\text', '\\bad' => '\\text{</script>}' }, JSON.parse(script))
   end
 
   def test_optional_argument_default_is_ignored_with_a_diagnostic
     diagnostics = []
     html = convert_body('text', "\\newcommand{\\pair}[2][1]{#1+#2}\n", diagnostics: diagnostics)
-    refute_includes html, 'tm-katex-macros'
+    refute_includes html, 'pair'
     assert_equal 1, diagnostics.size
     assert_match(/\Aline 2: .*optional argument default/, diagnostics.first)
   end
@@ -230,7 +230,7 @@ class LatexToHtmlTest < Minitest::Test
   def test_conditional_macro_body_is_ignored_with_a_diagnostic
     diagnostics = []
     html = convert_body('text', "\\newcommand{\\q}{\\ifx a b c \\fi}\n", diagnostics: diagnostics)
-    refute_includes html, 'tm-katex-macros'
+    refute_includes html, 'ifx'
     assert_match(/\Aline 2: .*not a KaTeX macro/, diagnostics.first)
   end
 
@@ -249,11 +249,26 @@ class LatexToHtmlTest < Minitest::Test
 
   def test_commented_out_macro_is_not_harvested
     html = convert_body('text', "% \\newcommand{\\R}{\\mathbb{R}}\n")
-    refute_includes html, 'tm-katex-macros'
+    refute_includes html, 'mathbb'
   end
 
-  def test_no_macros_element_without_definitions
-    refute_includes convert_body('text'), 'tm-katex-macros'
+  # KaTeX has no \mbox of its own, so the map aliases it to \text; without the
+  # alias a formula containing \mbox degrades to raw source in error color.
+  def test_macros_element_carries_the_default_aliases_without_any_definitions
+    assert_includes convert_body('text'),
+                    '<script type="application/json" id="tm-katex-macros">' \
+                    '{"\\\\mbox":"\\\\text"}</script>'
+  end
+
+  def test_document_definition_overrides_a_default_alias
+    html = convert_body('$\\mbox{x}$', "\\newcommand{\\mbox}{\\mathrm}\n")
+    assert_includes html, '{"\\\\mbox":"\\\\mathrm"}</script>'
+    refute_includes html, '"\\\\text"'
+  end
+
+  def test_math_containing_mbox_is_passed_through_unrewritten
+    html = convert_body('The $I\\mbox{--}V$ curve.')
+    assert_includes html, '<span data-tm-math="inline">I\\mbox{--}V</span>'
   end
 
   # -- Preamble metadata -------------------------------------------------------
