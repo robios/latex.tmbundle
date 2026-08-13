@@ -477,6 +477,140 @@ class LatexToHtmlTest < Minitest::Test
     assert_includes html, '<img src="v1.2/plot.png" alt="v1.2/plot">'
   end
 
+  # -- minipage ----------------------------------------------------------------
+
+  def test_minipage_renders_its_contents_without_a_wrapper
+    html = convert_body('\\begin{minipage}[t]{0.5\\hsize}text\\end{minipage}')
+    assert_includes html, '<p data-sourcepos="3:1-3:1">text</p>'
+    refute_includes html, 'tm-unknown'
+    refute_includes html, 'hsize'
+    refute_includes html, '0.5'
+  end
+
+  def test_minipages_inside_a_figure_keep_their_graphics
+    html = convert_body(<<~LATEX.chomp)
+      \\begin{figure}
+      \\begin{minipage}[t]{0.5\\hsize}
+      \\includegraphics{left.png}
+      \\end{minipage}
+      \\begin{minipage}[b]{0.5\\hsize}
+      \\includegraphics{right.eps}
+      \\end{minipage}
+      \\caption{Two panels.}
+      \\end{figure}
+    LATEX
+    assert_includes html, '<figure data-sourcepos="3:1-11:1">'
+    assert_includes html, '<img src="left.png" alt="left.png">'
+    assert_includes html, '🖼 right.eps (EPS — not previewable)'
+    assert_includes html, '<figcaption data-sourcepos="10:1-10:1">Two panels.</figcaption>'
+    refute_includes html, 'tm-unknown'
+    refute_includes html, 'hsize'
+    assert_equal 1, html.scan('<figure ').size
+  end
+
+  def test_minipage_width_argument_with_nested_braces_is_swallowed
+    html = convert_body("\\begin{minipage}{\\myhalf{\\columnwidth}}\nBody.\n\\end{minipage}")
+    assert_includes html, '<p data-sourcepos="4:1-4:1">Body.</p>'
+    refute_includes html, 'myhalf'
+    refute_includes html, 'columnwidth'
+  end
+
+  def test_minipage_width_on_a_later_line_degrades_without_losing_content
+    html = convert_body("\\begin{minipage}\n{0.5\\hsize}\nBody.\n\\end{minipage}")
+    assert_includes html, 'Body.'
+    refute_includes html, 'data-env="minipage"'
+  end
+
+  # A table cell is rendered by the inline path, where the block machinery
+  # never runs: the environment names must not leak into the cell text.
+  def test_minipages_inside_a_tabular_cell_keep_only_their_contents
+    html = convert_body(<<~LATEX.chomp)
+      \\begin{tabular}{lr}
+      \\begin{minipage}{0.5\\hsize}
+      \\includegraphics{left.eps}
+      \\end{minipage} &
+      \\begin{minipage}{0.5\\hsize}
+      \\includegraphics{right.eps}
+      \\end{minipage} \\\\
+      \\end{tabular}
+    LATEX
+    assert_includes html, '🖼 left.eps (EPS — not previewable)'
+    assert_includes html, '🖼 right.eps (EPS — not previewable)'
+    refute_includes html, 'tm-unknown'
+    refute_includes html, 'hsize'
+    refute_includes html, 'minipage'
+    assert_equal 1, html.scan('<tr ').size
+    assert_equal 2, html.scan('<td').size
+  end
+
+  def test_center_inside_a_tabular_cell_keeps_only_its_contents
+    html = convert_body("\\begin{tabular}{c}\n\\begin{center}Centered\\end{center} \\\\\n\\end{tabular}")
+    assert_includes html, '<td style="text-align:center">Centered</td>'
+    refute_includes html, 'center<'
+    refute_includes html, '>center'
+    refute_includes html, 'tm-unknown'
+  end
+
+  def test_inline_minipage_arguments_are_swallowed_inside_a_cell
+    html = convert_body("\\begin{tabular}{l}\n" \
+                        "\\begin{minipage}[t]{0.3\\linewidth}text\\end{minipage} \\\\\n" \
+                        '\\end{tabular}')
+    assert_includes html, '<td style="text-align:left">text</td>'
+    refute_includes html, 'tm-unknown'
+    refute_includes html, 'linewidth'
+  end
+
+  def test_unknown_command_with_an_argument_still_shows_it_inside_a_cell
+    html = convert_body("\\begin{tabular}{l}\n\\textcolor{red}{bright} \\\\\n\\end{tabular}")
+    assert_includes html, '<span class="tm-unknown" title="\\textcolor">red bright</span>'
+  end
+
+  # -- \if0 folding ------------------------------------------------------------
+
+  def test_if0_block_is_folded_into_a_marker
+    html = convert_body("Before.\n\n\\if0\ndropped one\ndropped two\n\\fi\n\nAfter.")
+    refute_includes html, 'dropped'
+    assert_includes html, '<p class="tm-marker" data-sourcepos="5:1-8:1">⋯ \\if0 — 4 lines hidden</p>'
+    assert_includes html, '<p data-sourcepos="10:1-10:1">After.</p>'
+  end
+
+  def test_if0_else_hides_the_first_branch_and_renders_the_second
+    html = convert_body("\\if0\ndropped\n\\else\nvisible\n\\fi\n\nAfter.")
+    refute_includes html, 'dropped'
+    assert_includes html, '<p class="tm-marker" data-sourcepos="3:1-5:1">⋯ \\if0 — 3 lines hidden</p>'
+    assert_includes html, '<p data-sourcepos="6:1-7:1">visible'
+    refute_includes html, '\\fi'
+    refute_includes html, 'tm-unknown'
+  end
+
+  def test_nested_conditional_does_not_end_the_hidden_region_early
+    html = convert_body("\\if0\n\\ifnum\\value{page}>1 dropped one\\fi\ndropped two\n\\fi\nAfter.")
+    refute_includes html, 'dropped'
+    assert_includes html, '⋯ \\if0 — 4 lines hidden'
+    assert_includes html, '<p data-sourcepos="7:1-7:1">After.</p>'
+  end
+
+  def test_if0_closed_on_its_own_line_folds_a_single_line
+    html = convert_body('\\if0 dropped \\fi visible')
+    assert_includes html, '<p class="tm-marker" data-sourcepos="3:1-3:1">⋯ \\if0 — 1 line hidden</p>'
+    refute_includes html, 'dropped'
+    assert_includes html, 'visible'
+  end
+
+  def test_unterminated_if0_folds_to_the_end_of_the_file_with_a_diagnostic
+    diagnostics = []
+    html = convert("\\begin{document}\n\\if0\ndropped\n", diagnostics: diagnostics)
+    refute_includes html, 'dropped'
+    assert_includes html, '<p class="tm-marker" data-sourcepos="2:1-4:1">⋯ \\if0 — 3 lines hidden</p>'
+    assert_equal ['line 2: \\if0 was not closed before the end of the file'], diagnostics
+  end
+
+  def test_inline_if0_stays_a_dimmed_literal
+    html = convert_body('Some \\if0 text stays inline.')
+    assert_includes html, 'Some <span class="tm-unknown">\\if</span>0 text stays inline.'
+    refute_includes html, 'tm-marker'
+  end
+
   # -- Diagnostics -------------------------------------------------------------
 
   def test_unterminated_environment_reports_and_still_renders

@@ -117,6 +117,36 @@ codesign --verify TextMate.app   # dollars and % are literal here
   \caption{An extensionless path resolved on disk, and a PostScript placeholder.}
 \end{figure}
 
+\begin{figure}[htbp]
+  \begin{minipage}[t]{0.5\hsize}
+    \centering
+    \includegraphics[width=0.9\linewidth]{sample-figure}
+  \end{minipage}
+  \begin{minipage}[t]{0.5\hsize}
+    \centering
+    \includegraphics{diagram.eps}
+  \end{minipage}
+  \caption{Two panels laid out side by side with minipages.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \begin{tabular}{cc}
+    \begin{minipage}{0.5\hsize}
+      \includegraphics[width=0.9\linewidth]{sample-figure}
+    \end{minipage} &
+    \begin{minipage}{0.5\hsize}
+      \includegraphics{diagram.eps}
+    \end{minipage} \\
+  \end{tabular}
+  \caption{The same panels through a tabular, where cells render inline.}
+\end{figure}
+
+\if0
+An earlier wording of this section, left in the source while the authors
+decide. TeX typesets no branch of it, so the preview folds it away behind a
+marker instead of showing it.
+\fi
+
 \section{Degradation}
 
 An unknown environment follows:

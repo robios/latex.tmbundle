@@ -89,6 +89,11 @@ module LatexToHtml
   # enough — a `</script>` inside a macro body would end the element.
   JSON_ESCAPES = { '<' => '\u003c', "\u2028" => '\u2028', "\u2029" => '\u2029' }.freeze
 
+  # Conditional tokens tracked while folding an `\if0 … \fi` region. `\if`
+  # followed by letters is one opener (`\if0`, `\ifnum`, `\ifx`, …); `\fi` and
+  # `\else` must not match the start of a longer control word (`\fill`).
+  CONDITIONAL_SCAN = /\\(?:if[A-Za-z]*|else(?![A-Za-z])|fi(?![A-Za-z]))/.freeze
+
   # Characters that interrupt a run of plain text in `inline`.
   PLAIN_STOP = /[\\$~`'\-{}]/.freeze
   # A run of text-free commands allowed in front of \begin and \end.
@@ -124,8 +129,9 @@ module LatexToHtml
       @macros = {}         # simple \newcommand definitions, forwarded to KaTeX
       @stack = []          # open containers
       @para = nil          # {line:, text:} of the paragraph being accumulated
-      @mode = nil          # :verbatim | :dispmath | :tabular | :metacmd
+      @mode = nil          # :verbatim | :dispmath | :tabular | :metacmd | :iffold
       @acc = nil           # accumulator state for @mode
+      @pending_fi = 0      # \fi tokens closing an \if0 whose \else branch shows
     end
 
     def run
@@ -171,6 +177,9 @@ module LatexToHtml
         buffered = @acc[:buf]
         @mode = @acc = nil
         add_para(buffered, last_line)
+      when :iffold
+        diagnostic(@acc[:line], '\\if0 was not closed before the end of the file')
+        emit_iffold(last_line)
       end
       @mode = @acc = nil
       flush_para(last_line)
@@ -279,6 +288,7 @@ module LatexToHtml
       when :dispmath then return dispmath_line(line, n)
       when :tabular  then return tabular_line(line, n)
       when :metacmd  then return metacmd_line(line, n)
+      when :iffold   then return iffold_line(line, n)
       end
 
       line = strip_comment(line)
@@ -323,6 +333,8 @@ module LatexToHtml
         end_env(m[2], n)
         tail = m[3].strip
         process_line(tail, n) unless tail.empty?
+      elsif s.start_with?('\if0')
+        begin_iffold(s, n)
       elsif (m = s.match(/\A\\(#{HEADING_LEVELS.keys.join('|')})\*?\s*(?=\{)/o))
         heading(m, s, n)
       elsif caption(s, n)
@@ -389,8 +401,8 @@ module LatexToHtml
       true
     end
 
-    def marker(html, n)
-      out << %(<p class="tm-marker" data-sourcepos="#{n}:1-#{n}:1">#{html}</p>\n)
+    def marker(html, from, to = from)
+      out << %(<p class="tm-marker" data-sourcepos="#{from}:1-#{[to, from].max}:1">#{html}</p>\n)
     end
 
     # ---------- paragraphs ----------
@@ -437,6 +449,8 @@ module LatexToHtml
         open_env(:figure, env, 'figure', n, rest, strip_optional: true)
       elsif base == 'center' || base == 'centering'
         open_env(:center, env, 'div', n, rest, attrs: ' class="tm-center"', strip_optional: true)
+      elsif base == 'minipage'
+        begin_minipage(env, rest, n)
       elsif base == 'tabular'
         begin_tabular(env, rest, n)
       elsif base == 'thebibliography'
@@ -456,7 +470,53 @@ module LatexToHtml
                   li_open: false, li_line: nil)
       @bufs.push(+'')
       rest = rest.sub(/\A\s*\[[^\]]*\]/, '') if strip_optional
-      process_line(rest, n) unless rest.strip.empty?
+      process_env_tail(rest, n)
+    end
+
+    # Content that follows `\begin{env}…` on the same line. `\end{…}` closing an
+    # environment that is open at that point ends it right there instead of
+    # degrading to a dimmed `\end`, so that a one line
+    # `\begin{minipage}{.5\hsize}…\end{minipage}` behaves like the spread out
+    # form. Everything else is an ordinary line.
+    def process_env_tail(rest, n)
+      return if rest.nil? || rest.strip.empty?
+
+      m = rest.match(/\A(.*?)\\end\{([^}]+)\}(.*)\z/m)
+      return process_line(rest, n) unless m && @stack.any? { |f| f[:env] == m[2] }
+
+      process_line(m[1], n) unless m[1].strip.empty?
+      end_env(m[2], n)
+      process_env_tail(m[3], n)
+    end
+
+    # `\begin{minipage}[pos][height][inner-pos]{width}` is pure page layout: the
+    # arguments carry no text, so they are swallowed and the contents render in
+    # place — no wrapper, no label. The frame is transparent, like `document`.
+    #
+    # The arguments practically always sit on the `\begin` line. When the width
+    # group is not there (split over lines, say) nothing is consumed: the frame
+    # still opens and the leftover argument text degrades to prose rather than
+    # being lost.
+    def begin_minipage(env, rest, n)
+      rest = rest[skip_minipage_arguments(rest, 0)..-1].to_s
+      @stack.push(kind: :minipage, env: env, tag: nil, line: n)
+      process_env_tail(rest, n)
+    end
+
+    # Step over `[pos][height][inner-pos]{width}` at +pos+ and return the index
+    # just past it. An argument that is not there — the width group may sit on
+    # the next line — is simply not consumed. Shared with the inline renderer,
+    # which meets the same arguments inside a table cell.
+    def skip_minipage_arguments(text, pos)
+      3.times do
+        m = text.match(/\G\s*\[[^\]]*\]/, pos)
+        break unless m
+
+        pos = m.end(0)
+      end
+      pos = text.match(/\G\s*(?=\{)/, pos)&.end(0) || pos
+      _width, after = read_braced(text, pos)
+      after && after > pos ? after : pos
     end
 
     def end_env(env, n)
@@ -466,8 +526,10 @@ module LatexToHtml
       # Pop through anything left open inside; a stray \end degrades to text.
       idx = @stack.rindex { |f| f[:env] == env }
       unless idx
+        # The inline renderer drops environment names, so the stray \end is
+        # kept visible here, ready made, rather than through paragraph text.
         diagnostic(n, "\\end{#{env}} without a matching \\begin")
-        add_para("\\end{#{env}}", n)
+        add_para('', n, prefix: %(<span class="tm-unknown">\\end{#{esc(env)}}</span>))
         return
       end
       while @stack.size > idx
@@ -572,6 +634,65 @@ module LatexToHtml
       from = @acc[:line]
       out << %(<pre data-sourcepos="#{from}:1-#{[endline, from].max}:1">) <<
         %(<code>#{esc(@acc[:buf].join("\n"))}</code></pre>\n)
+      @mode = @acc = nil
+    end
+
+    # ---------- \if0 … \fi folding ----------
+
+    # `\if0 … \fi` is the common idiom for commenting out a whole block: TeX
+    # typesets none of it, so rendering the contents is pure noise. In block
+    # position the region is folded into a single marker line — the treatment
+    # `\input` gets — while an inline `\if0` keeps the dimmed literal any
+    # unknown command degrades to.
+    def begin_iffold(s, n)
+      flush_para(n - 1)
+      @mode = :iffold
+      @acc = { line: n, depth: 1 }
+      resume_after_iffold(scan_conditionals(s['\if0'.length..-1].to_s, n), n)
+    end
+
+    def iffold_line(line, n)
+      resume_after_iffold(scan_conditionals(strip_comment(line), n), n)
+    end
+
+    def resume_after_iffold(tail, n)
+      process_line(tail, n) if tail && !tail.strip.empty?
+    end
+
+    # Track conditional nesting through +text+, wherever the tokens sit on the
+    # line. Returns the text following the token that ended the region, or nil
+    # while the region stays open. The matching `\fi` ends the fold; an `\else`
+    # at the outermost level ends it too, because from there on TeX typesets
+    # the visible branch — whose `\fi` is then dropped rather than shown.
+    def scan_conditionals(text, n)
+      pos = 0
+      while (m = text.match(CONDITIONAL_SCAN, pos))
+        pos = m.end(0)
+        case m[0]
+        when '\fi'
+          @acc[:depth] -= 1
+          next if @acc[:depth].positive?
+        when '\else'
+          next unless @acc[:depth] == 1
+
+          @pending_fi += 1
+        else # a nested \ifsomething
+          @acc[:depth] += 1
+          next
+        end
+        emit_iffold(n)
+        return text[pos..-1].to_s
+      end
+      nil
+    end
+
+    # The marker stands for every folded line, the `\if0` and its terminator
+    # included, which is exactly the span its source position covers.
+    def emit_iffold(endline)
+      from = @acc[:line]
+      to = [endline, from].max
+      hidden = to - from + 1
+      marker("⋯ \\if0 — #{hidden} line#{'s' unless hidden == 1} hidden", from, to)
       @mode = @acc = nil
     end
 
@@ -841,6 +962,13 @@ module LatexToHtml
         label, p2 = read_braced(text, p1 || pos)
         link(url.to_s, inline(label, lineno), out)
         return p2 || pos
+      elsif name == 'begin'
+        return begin_inline(text, pos)
+      elsif name == 'end'
+        # An environment name is not typeset text, so it is not what graceful
+        # degradation is there to preserve: drop the group, keep the contents.
+        _env, after = read_braced(text, pos)
+        return after && after > pos ? after : pos
       elsif name == 'includegraphics'
         return includegraphics(text, pos, out)
       elsif name == 'caption'
@@ -858,6 +986,18 @@ module LatexToHtml
       simple_command(name, text, pos, out, lineno)
     end
 
+    # `\begin{env}` reached through the inline renderer — inside a table cell,
+    # where the block machinery never runs. Only the noise goes: the name, and
+    # minipage's layout arguments. The contents keep rendering inline; block
+    # semantics inside a cell are out of scope (§3, non-goals).
+    def begin_inline(text, pos)
+      env, after = read_braced(text, pos)
+      return pos unless after && after > pos
+      return after unless env.to_s.strip.sub(/\*\z/, '') == 'minipage'
+
+      skip_minipage_arguments(text, after)
+    end
+
     def simple_command(name, text, pos, out, lineno)
       case name
       when 'item' then out << ' • '
@@ -865,6 +1005,12 @@ module LatexToHtml
       when 'LaTeX', 'TeX' then out << name
       when 'ldots', 'dots', 'textellipsis' then out << '…'
       when 'today' then out << '<span class="tm-ref">(today)</span>'
+      when 'fi'
+        # The `\fi` closing an `\if0` whose `\else` branch is being rendered:
+        # it stands for no text at all. Any other `\fi` stays visible.
+        return unknown_command(name, text, pos, out, lineno) unless @pending_fi.positive?
+
+        @pending_fi -= 1
       else
         return pos if NOOP_CMDS.include?(name)
 
