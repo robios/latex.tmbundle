@@ -1,0 +1,137 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\title{The Preview Spike Showcase:\\ Every Construct on One Page}
+\author{Kazuhiro Sakai \and A. Reviewer}
+\date{August 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This document exercises every construct the subset converter claims to
+support, plus several it does not — so the graceful-degradation rules are
+visible too. Inline math like $e^{i\pi} + 1 = 0$ must survive emphasis-adjacent
+text, and macros such as $\R$ and $\norm{x}$ must render through KaTeX.
+\end{abstract}
+
+\section{Prose and inline markup}
+
+Text with \emph{emphasis}, \textbf{bold}, \texttt{monospace}, and
+\textsc{small caps}. Quotes: ``double'' and `single'. Dashes: en--dash and
+em---dash. Ties like Dr.~Knuth, escapes like 50\% and AT\&T, and a
+literal \$5 price. A footnote\footnote{The footnote body, with math $x^2$.}
+and a URL: \url{https://macromates.com}, plus \href{https://katex.org}{a link}.
+Verbatim inline: \verb|rm -rf /tmp/*|.
+
+We cite \cite{knuth1984} and reference Section~\ref{sec:math}; equation
+\eqref{eq:euler} is unresolved but inert.
+
+\section{Mathematics}
+\label{sec:math}
+
+Inline: the map $f\colon \R^n \to \R$ with $\norm{x} \le 1$. Display forms:
+
+\[
+  \int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
+\]
+
+\begin{equation}
+  e^{i\pi} + 1 = 0
+  \label{eq:euler}
+\end{equation}
+
+\begin{align}
+  \nabla \cdot \mathbf{E} &= \frac{\rho}{\varepsilon_0} \\
+  \nabla \times \mathbf{B} - \frac{1}{c^2}\frac{\partial \mathbf{E}}{\partial t}
+    &= \mu_0 \mathbf{J}
+\end{align}
+
+And the dollar form:
+
+$$ \sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6} $$
+
+\section{Lists}
+
+\begin{itemize}
+  \item First bullet with math $a^2 + b^2 = c^2$.
+  \item Second bullet.
+  \begin{enumerate}
+    \item Nested number one.
+    \item Nested number two.
+  \end{enumerate}
+  \item Third bullet after the nested list.
+\end{itemize}
+
+\begin{description}
+  \item[SQUID] Superconducting quantum interference device.
+  \item[TES] Transition-edge sensor.
+\end{description}
+
+\section{Quotations and verbatim}
+
+\begin{quote}
+  A quotation block, attributed to nobody in particular, containing
+  $\alpha + \beta$ inline math.
+\end{quote}
+
+\begin{verbatim}
+$ make release
+codesign --verify TextMate.app   # dollars and % are literal here
+\end{verbatim}
+
+\section{Tables and figures}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lcr}
+    \hline
+    Device & Count & Noise (pA/$\sqrt{\mathrm{Hz}}$) \\
+    \hline
+    SQUID A & 12 & 3.2 \\
+    SQUID B & 8 & 2.9 \\
+    \multicolumn{2}{c}{combined} & 2.1 \\
+    \hline
+  \end{tabular}
+  \caption{A small tabular with a multicolumn row.}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\linewidth]{sample-figure.png}
+  \caption{A raster figure resolved relative to the document.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{missing-diagram.pdf}
+  \caption{A PDF graphic — rendered natively by the web view.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.4\linewidth]{sample-figure}
+  \includegraphics{diagram.eps}
+  \caption{An extensionless path resolved on disk, and a PostScript placeholder.}
+\end{figure}
+
+\section{Degradation}
+
+An unknown environment follows:
+
+\begin{theorem}
+  For every $\varepsilon > 0$ there is a $\delta > 0$ — rendered inside a
+  dimmed block labeled with the environment name.
+\end{theorem}
+
+Unknown commands: \textcolor{red}{colored text keeps its content},
+a bare \IEEEpubid, and a TikZ picture is out of scope. \input{chapters/appendix}
+
+\begin{thebibliography}{9}
+\bibitem{knuth1984} D. Knuth, \emph{The \TeX book}, Addison--Wesley, 1984.
+\bibitem{lamport} L. Lamport, \emph{\LaTeX: A Document Preparation System}, 1994.
+\end{thebibliography}
+
+\end{document}

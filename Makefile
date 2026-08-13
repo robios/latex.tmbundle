@@ -23,7 +23,7 @@
 # 	 location accessible via `PATH`.
 # ------------------------------------------------------------------------------
 
-.PHONY: checkstyle prysktests perltests rubydoctests toxtests
+.PHONY: checkstyle prysktests perltests rubydoctests rubytests toxtests
 
 # -- Variables -----------------------------------------------------------------
 
@@ -55,7 +55,7 @@ RUBY_FILES = $(BINARY_DIRECTORY)/clean.rb \
 
 run: all
 
-all: toxtests prysktests perltests rubydoctests
+all: toxtests prysktests perltests rubydoctests rubytests
 
 clean:
 	cd Tests/TeX && rm -vf *.acr *.alg *.bbl *.blg *.dvi *.fdb_latexmk *.fls \
@@ -95,12 +95,17 @@ prysktests:
 	cd Tests/Prysk/General && prysk *.t
 	cd Tests/Prysk/Python && prysk *.t
 	cd Tests/Prysk/Ruby/clean && prysk *.t
+	cd Tests/Prysk/Ruby/latex_preview && prysk *.t
 
 perltests: checkstyle_perl
 	perl Tests/Perl/*.t
 
 rubydoctests: checkstyle_ruby
 	rubydoctest $(RUBY_FILES)
+
+# Unit tests for the live preview converter (minitest, no external gems).
+rubytests:
+	ruby Tests/Ruby/test_latex_to_html.rb
 
 toxtests: checkstyle_python
 	tox

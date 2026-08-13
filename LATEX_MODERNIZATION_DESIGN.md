@@ -138,7 +138,18 @@ TextMate 側のバンドル実行環境モダン化(plist シム、`ruby18` 互�
 
 ARCHITECTURE.md(コマンド → Support の委譲構造、texmate.py 中心の Python 系、latex_watch の Perl 系、設定系の plist 経路)、FORKING.md(upstream 追従の流儀: remote `upstream`、master に修正を積む)、UPSTREAMS.md(vendored 物: YAML::Tiny、check_open.c の出自)。Markdown.tmbundle の同名文書の体裁に合わせる。
 
-## 6. 未決事項
+## 6. ライブプレビュー(M3)— LaTeX → HTML 変換器
+
+**実装完了(2026-08-13)。** Markdown プレビュー枠を再利用する「近似」ライブプレビューのバンドル側実装。権威ある設計は `../textmate/Internal Docs/LATEX_PREVIEW_DESIGN.md` の **§3**(共通フラグメント契約は §1、アプリ側の起動仕様は §2.3)であり、本書はその存在を記録するに留める。
+
+- `Support/lib/latex_to_html.rb` — IO も ENV 参照も持たない純変換器。行指向 1 パス + ブロックスタックで、TeX エンジンではない(マクロ展開・カウンタ・相互参照・BibTeX・`\input` 展開・TikZ は明示的な非目標)。数式は `data-tm-math` 要素として切り出してアプリ側の KaTeX に渡し、プリアンブルの単純な `\newcommand` は HTML 安全 JSON のマクロ表として転送する。未知の構文は消さずに淡色の inert 出力へ落とす
+- `Support/bin/latex_preview.rb` — 引数なしの stdin → stdout ラッパー(診断は stderr、フラグメントを出せる限り exit 0)
+- `Preferences/Live Preview.tmPreferences` — scope `text.tex.latex` に `previewCommand` を宣言
+- `Tests/Ruby/test_latex_to_html.rb`(minitest 72 本)+ ゴールデン `Tests/Ruby/fixtures/showcase.html`、フィクスチャ `Tests/TeX/showcase.tex`、`Tests/Prysk/Ruby/latex_preview/`、Makefile の `rubytests` ターゲット
+
+**依存:** 実際にペインが動くのは**アプリ側 M2(`previewCommand` 機構)の出荷後**。未出荷の現時点では宣言が無視されるだけで既存動作に影響はない。性能は 5,084 行の実文書で 24 ms(目標は 100 ms 未満)。Prysk テストはローカルに prysk が無いため未実行(§4-4 の環境整備後に検証)。
+
+## 7. 未決事項
 
 - rubydoctest の去就(§4-2。実測後に決定)
 - Skim をローカルに入れるか(Prysk Python 系 17 本中 view 系はビューア前提。CI では導入済みが前提だった)

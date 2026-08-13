@@ -1,0 +1,112 @@
+<script type="application/json" id="tm-katex-macros">{"\\R":"\\mathbb{R}","\\norm":"\\left\\lVert #1 \\right\\rVert"}</script>
+<header class="tm-title" data-sourcepos="11:1-11:1">
+<h1 data-sourcepos="11:1-11:1">The Preview Spike Showcase:<br> Every Construct on One Page</h1>
+<p class="tm-authors" data-sourcepos="11:1-11:1">Kazuhiro Sakai  ·  A. Reviewer</p>
+<p class="tm-date" data-sourcepos="11:1-11:1">August 2026</p>
+</header>
+<blockquote class="tm-abstract" data-sourcepos="13:1-18:1">
+<p data-sourcepos="14:1-17:1">This document exercises every construct the subset converter claims to
+support, plus several it does not — so the graceful-degradation rules are
+visible too. Inline math like <span data-tm-math="inline">e^{i\pi} + 1 = 0</span> must survive emphasis-adjacent
+text, and macros such as <span data-tm-math="inline">\R</span> and <span data-tm-math="inline">\norm{x}</span> must render through KaTeX.</p>
+</blockquote>
+<h2 data-sourcepos="20:1-20:1">Prose and inline markup</h2>
+<p data-sourcepos="22:1-27:1">Text with <em>emphasis</em>, <strong>bold</strong>, <code>monospace</code>, and
+<span class="tm-sc">small caps</span>. Quotes: “double” and ‘single’. Dashes: en–dash and
+em—dash. Ties like Dr.&nbsp;Knuth, escapes like 50% and AT&amp;T, and a
+literal $5 price. A footnote<sup class="tm-ref" title="The footnote body, with math $x^2$.">†</sup>
+and a URL: <a href="https://macromates.com">https://macromates.com</a>, plus <a href="https://katex.org">a link</a>.
+Verbatim inline: <code>rm -rf /tmp/*</code>.</p>
+<p data-sourcepos="29:1-30:1">We cite <span class="tm-ref">[knuth1984]</span> and reference Section&nbsp;<span class="tm-ref">(ref: sec:math)</span>; equation
+<span class="tm-ref">(eqref: eq:euler)</span> is unresolved but inert.</p>
+<h2 data-sourcepos="32:1-32:1">Mathematics</h2>
+<p data-sourcepos="35:1-35:1">Inline: the map <span data-tm-math="inline">f\colon \R^n \to \R</span> with <span data-tm-math="inline">\norm{x} \le 1</span>. Display forms:</p>
+<div data-tm-math="display" data-sourcepos="37:1-39:1">\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}</div>
+<div data-tm-math="display" data-sourcepos="41:1-44:1">e^{i\pi} + 1 = 0</div>
+<div data-tm-math="display" data-sourcepos="46:1-50:1">\begin{aligned}
+\nabla \cdot \mathbf{E} &amp;= \frac{\rho}{\varepsilon_0} \\
+  \nabla \times \mathbf{B} - \frac{1}{c^2}\frac{\partial \mathbf{E}}{\partial t}
+    &amp;= \mu_0 \mathbf{J}
+\end{aligned}</div>
+<p data-sourcepos="52:1-52:1">And the dollar form:</p>
+<div data-tm-math="display" data-sourcepos="54:1-54:1">\sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}</div>
+<h2 data-sourcepos="56:1-56:1">Lists</h2>
+<ul data-sourcepos="58:1-66:1">
+<li data-sourcepos="59:1-59:1">
+<p data-sourcepos="59:1-59:1">First bullet with math <span data-tm-math="inline">a^2 + b^2 = c^2</span>.</p>
+</li>
+<li data-sourcepos="60:1-64:1">
+<p data-sourcepos="60:1-60:1">Second bullet.</p>
+<ol data-sourcepos="61:1-64:1">
+<li data-sourcepos="62:1-62:1">
+<p data-sourcepos="62:1-62:1">Nested number one.</p>
+</li>
+<li data-sourcepos="63:1-64:1">
+<p data-sourcepos="63:1-63:1">Nested number two.</p>
+</li>
+</ol>
+</li>
+<li data-sourcepos="65:1-66:1">
+<p data-sourcepos="65:1-65:1">Third bullet after the nested list.</p>
+</li>
+</ul>
+<dl data-sourcepos="68:1-71:1">
+<dt data-sourcepos="69:1-69:1">SQUID</dt>
+<dd data-sourcepos="69:1-69:1">
+<p data-sourcepos="69:1-69:1">Superconducting quantum interference device.</p>
+</dd>
+<dt data-sourcepos="70:1-70:1">TES</dt>
+<dd data-sourcepos="70:1-71:1">
+<p data-sourcepos="70:1-70:1">Transition-edge sensor.</p>
+</dd>
+</dl>
+<h2 data-sourcepos="73:1-73:1">Quotations and verbatim</h2>
+<blockquote data-sourcepos="75:1-78:1">
+<p data-sourcepos="76:1-77:1">  A quotation block, attributed to nobody in particular, containing
+  <span data-tm-math="inline">\alpha + \beta</span> inline math.</p>
+</blockquote>
+<pre data-sourcepos="80:1-83:1"><code>$ make release
+codesign --verify TextMate.app   # dollars and % are literal here</code></pre>
+<h2 data-sourcepos="85:1-85:1">Tables and figures</h2>
+<figure data-sourcepos="87:1-99:1">
+<table data-sourcepos="89:1-97:1"><tbody>
+<tr data-sourcepos="91:1-91:1"><td style="text-align:left">Device</td><td style="text-align:center">Count</td><td style="text-align:right">Noise (pA/<span data-tm-math="inline">\sqrt{\mathrm{Hz}}</span>)</td></tr>
+<tr data-sourcepos="93:1-93:1"><td style="text-align:left">SQUID A</td><td style="text-align:center">12</td><td style="text-align:right">3.2</td></tr>
+<tr data-sourcepos="94:1-94:1"><td style="text-align:left">SQUID B</td><td style="text-align:center">8</td><td style="text-align:right">2.9</td></tr>
+<tr data-sourcepos="95:1-95:1"><td colspan="2" style="text-align:left">combined</td><td style="text-align:center">2.1</td></tr>
+</tbody></table>
+<figcaption data-sourcepos="98:1-98:1">A small tabular with a multicolumn row.</figcaption>
+</figure>
+<figure data-sourcepos="101:1-105:1">
+<p data-sourcepos="102:1-103:1">  
+  <img src="sample-figure.png" alt="sample-figure.png"></p>
+<figcaption data-sourcepos="104:1-104:1">A raster figure resolved relative to the document.</figcaption>
+</figure>
+<figure data-sourcepos="107:1-111:1">
+<p data-sourcepos="108:1-109:1">  
+  <img src="missing-diagram.pdf" alt="missing-diagram.pdf"></p>
+<figcaption data-sourcepos="110:1-110:1">A PDF graphic — rendered natively by the web view.</figcaption>
+</figure>
+<figure data-sourcepos="113:1-118:1">
+<p data-sourcepos="114:1-116:1">  
+  <img src="sample-figure.png" alt="sample-figure">
+  <span class="tm-image-placeholder">🖼 diagram.eps (EPS — not previewable)</span></p>
+<figcaption data-sourcepos="117:1-117:1">An extensionless path resolved on disk, and a PostScript placeholder.</figcaption>
+</figure>
+<h2 data-sourcepos="120:1-120:1">Degradation</h2>
+<p data-sourcepos="122:1-122:1">An unknown environment follows:</p>
+<div class="tm-unknown" data-env="theorem" data-sourcepos="124:1-127:1">
+<p data-sourcepos="125:1-126:1">  For every <span data-tm-math="inline">\varepsilon &gt; 0</span> there is a <span data-tm-math="inline">\delta &gt; 0</span> — rendered inside a
+  dimmed block labeled with the environment name.</p>
+</div>
+<p data-sourcepos="129:1-130:1">Unknown commands: <span class="tm-unknown" title="\textcolor">red colored text keeps its content</span>,
+a bare <span class="tm-unknown">\IEEEpubid</span>, and a TikZ picture is out of scope. <span class="tm-unknown" title="\input">chapters/appendix</span></p>
+<h2 data-sourcepos="132:1-132:1">References</h2>
+<ol class="tm-bib" data-sourcepos="132:1-135:1">
+<li data-sourcepos="133:1-133:1">
+<p data-sourcepos="133:1-133:1"><span class="tm-ref">[knuth1984]</span> D. Knuth, <em>The TeX book</em>, Addison–Wesley, 1984.</p>
+</li>
+<li data-sourcepos="134:1-135:1">
+<p data-sourcepos="134:1-134:1"><span class="tm-ref">[lamport]</span> L. Lamport, <em>LaTeX: A Document Preparation System</em>, 1994.</p>
+</li>
+</ol>

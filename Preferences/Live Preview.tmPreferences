@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>name</key>
+	<string>Live Preview</string>
+	<key>scope</key>
+	<string>text.tex.latex</string>
+	<key>settings</key>
+	<dict>
+		<key>previewCommand</key>
+		<string>"${TM_RUBY:-ruby}" "$TM_BUNDLE_SUPPORT/bin/latex_preview.rb"</string>
+	</dict>
+	<key>uuid</key>
+	<string>AB73D208-A5EC-4105-A8AD-32F5019A8B50</string>
+</dict>
+</plist>
